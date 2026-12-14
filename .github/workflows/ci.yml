@@ -245,9 +245,12 @@ jobs:
           fi
 
       - name: Docker build (서버와 같은 amd64, 커밋별 불변 이미지)
+        env:
+          VITE_PLANNER_SSO_ORIGIN: ${{ vars.PLANNER_SSO_ORIGIN }}
         if: steps.diff.outputs.deploy == 'true'
         run: |
           docker build --platform linux/amd64 \
+            --build-arg VITE_PLANNER_SSO_ORIGIN="$VITE_PLANNER_SSO_ORIGIN" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "vocamaster:$GITHUB_SHA" .
           docker save "vocamaster:$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/vocamaster-image.tar.gz"

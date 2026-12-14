@@ -72,6 +72,96 @@ export function PaperPreferences({ settings: s, update }: {
   )
 }
 
+const PLANNER_TEXT = {
+  ko: {
+    title: '펜타스크 연결',
+    linked: '펜타스크와 연결되어 있어요. 연결을 해제해도 계정과 학습 기록은 그대로 유지돼요.',
+    unlinked: '연결되지 않았어요. 펜타스크 설정 > 일본어 단어 학습에서 연결할 수 있어요.',
+    unlink: '연결 해제',
+    confirm: '펜타스크 연결을 해제할까요? 계정과 학습 기록은 그대로 유지돼요.',
+    loadFailed: '연결 상태를 확인하지 못했어요.',
+    unlinkFailed: '연결을 해제하지 못했어요.',
+  },
+  ja: {
+    title: 'PenTask 連携',
+    linked: 'PenTask と連携中です。連携を解除してもアカウントと学習記録は残ります。',
+    unlinked: '未連携です。PenTask の「設定 > 日本語の単語学習」から連携できます。',
+    unlink: '連携を解除',
+    confirm: 'PenTask との連携を解除しますか？アカウントと学習記録は残ります。',
+    loadFailed: '連携状況を確認できませんでした。',
+    unlinkFailed: '連携を解除できませんでした。',
+  },
+  en: {
+    title: 'PenTask connection',
+    linked: 'Connected to PenTask. Disconnecting keeps your account and study history intact.',
+    unlinked: 'Not connected. In PenTask, go to Settings > Japanese vocabulary to connect.',
+    unlink: 'Disconnect',
+    confirm: 'Disconnect from PenTask? Your account and study history will be kept.',
+    loadFailed: 'Could not check the connection status.',
+    unlinkFailed: 'Could not disconnect from PenTask.',
+  },
+  zh: {
+    title: 'PenTask 关联',
+    linked: '已关联 PenTask。解除关联不会删除账号或学习记录。',
+    unlinked: '尚未关联。可在 PenTask 的「设置 > 日语单词学习」中关联。',
+    unlink: '解除关联',
+    confirm: '要解除与 PenTask 的关联吗？账号和学习记录都会保留。',
+    loadFailed: '无法确认关联状态。',
+    unlinkFailed: '未能解除关联。',
+  },
+}
+
+function PlannerLinkSettings() {
+  const text = PLANNER_TEXT[getLang()]
+  const [status, setStatus] = useState<'loading' | 'loadFailed' | 'linked' | 'unlinked' | 'unlinking' | 'unlinkFailed'>('loading')
+
+  useEffect(() => {
+    if (status !== 'loading') return
+    const controller = new AbortController()
+    api<{ linked: boolean }>('/auth/planner/link', { signal: controller.signal })
+      .then(({ linked }) => {
+        if (!controller.signal.aborted) setStatus(linked ? 'linked' : 'unlinked')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('loadFailed')
+      })
+    return () => controller.abort()
+  }, [status])
+
+  async function unlink() {
+    if (!window.confirm(text.confirm)) return
+    setStatus('unlinking')
+    try {
+      await api<void>('/auth/planner/link', { method: 'DELETE' })
+      setStatus('unlinked')
+    } catch {
+      setStatus('unlinkFailed')
+    }
+  }
+
+  const linked = status === 'linked' || status === 'unlinking' || status === 'unlinkFailed'
+  return (
+    <section className="stat-card settings-section">
+      <h2>{text.title}</h2>
+      <div className="setup-row" aria-live="polite">
+        {status === 'loading' && <span className="muted">{t('불러오는 중...')}</span>}
+        {status === 'loadFailed' && <>
+          <span className="error" role="alert">{text.loadFailed}</span>
+          <button className="mode-btn" type="button" onClick={() => setStatus('loading')}>{t('다시 시도')}</button>
+        </>}
+        {status === 'unlinked' && <span className="muted">{text.unlinked}</span>}
+        {linked && <>
+          <span className="muted">{text.linked}</span>
+          <button className="mode-btn" type="button" disabled={status === 'unlinking'} onClick={unlink}>
+            {status === 'unlinking' ? t('처리 중...') : text.unlink}
+          </button>
+        </>}
+        {status === 'unlinkFailed' && <span className="error" role="alert">{text.unlinkFailed}</span>}
+      </div>
+    </section>
+  )
+}
+
 // 설정 — 전부 이 브라우저에만 저장. 목업의 스위치(deckColumns·quizAutoAdvance·음성)를 실물로. 테마색 고르기는 뺐다(ADR-068).
 export default function Settings() {
   const navigate = useNavigate()
@@ -352,6 +442,8 @@ export default function Settings() {
           {/* 이 화면의 다른 설정은 이 브라우저에 저장되지만(맨 위 안내), 이것과 닉네임은 계정에 저장된다 */}
           <p className="muted" style={{ fontSize: 12.5, margin: '6px 0 0' }}>{t('랭킹·닉네임은 계정에 저장돼요 (다른 기기에서도 같아요)')}</p>
         </section>
+
+        {import.meta.env.VITE_PLANNER_SSO_ORIGIN?.trim() && <PlannerLinkSettings />}
 
         <section className="stat-card settings-section">
           <h2>{t('계정')}</h2>

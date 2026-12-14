@@ -74,6 +74,7 @@ tasks.register('frontendBuild', Exec) {
     description = 'React(Vite) 빌드 → src/main/resources/static/app'
     onlyIf { !project.hasProperty('skipFrontend') && frontendDir.exists() }
     workingDir frontendDir
+    inputs.property('plannerOrigin', providers.environmentVariable('VITE_PLANNER_SSO_ORIGIN').orElse(''))
     inputs.files(fileTree(dir: 'frontend/src'), 'frontend/index.html', 'frontend/package.json',
                  'frontend/package-lock.json', 'frontend/vite.config.ts', 'frontend/tsconfig.json')
     outputs.dir('src/main/resources/static/app')

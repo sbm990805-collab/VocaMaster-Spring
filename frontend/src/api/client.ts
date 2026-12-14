@@ -3,17 +3,24 @@
 import { langTag, t, tServer } from '../i18n'
 
 const TOKEN_KEY = 'vm.accessToken'
+const PLANNER_KEY = 'vm.planner.tab'
+
+export function setPlannerToken(token: string) {
+  sessionStorage.setItem(PLANNER_KEY, token)
+}
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  return sessionStorage.getItem(PLANNER_KEY) ?? localStorage.getItem(TOKEN_KEY)
 }
 
 export function setToken(token: string) {
+  sessionStorage.removeItem(PLANNER_KEY)
   localStorage.setItem(TOKEN_KEY, token)
 }
 
 export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY)
+  if (sessionStorage.getItem(PLANNER_KEY)) sessionStorage.removeItem(PLANNER_KEY)
+  else localStorage.removeItem(TOKEN_KEY)
 }
 
 /** 서버가 준 HTTP status와 code를 함께 나르는 에러. Error를 상속해 기존 호출부와 호환된다 */
@@ -66,6 +73,10 @@ function tryRefresh(): Promise<boolean> {
 
 /** 로그아웃 — 진행 중인 갱신이 끝나야 그 갱신이 심은 새 refresh 쿠키까지 서버가 폐기할 수 있다 */
 export async function logout(): Promise<void> {
+  if (sessionStorage.getItem(PLANNER_KEY)) {
+    clearToken()
+    return
+  }
   loggingOut = true
   authEpoch++
   try {
@@ -80,6 +91,7 @@ export async function logout(): Promise<void> {
 export async function api<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) }
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
+  const viaPlanner = !!sessionStorage.getItem(PLANNER_KEY)
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
   // 서버의 기본 입력 검사 문구(message를 안 적은 @NotBlank·@Email 등)가 고른 언어로 오게 (11/14)
@@ -88,6 +100,13 @@ export async function api<T>(path: string, options: RequestInit = {}, retried = 
   const res = await fetch(path, { ...options, headers })
 
   if (res.status === 401 && !retried) {
+    if (viaPlanner) {
+      if (token === getToken()) {
+        sessionStorage.removeItem(PLANNER_KEY)
+        window.location.replace('/app/login')
+      }
+      throw new Error(t('로그인이 필요합니다'))
+    }
     if (await tryRefresh()) return api<T>(path, options, true)
     // 로그아웃 중이면 화면 이동은 로그아웃 쪽이 한다 — 여기서 페이지를 새로 열면 나가는 중인 로그아웃 요청이 끊긴다
     if (!loggingOut) {

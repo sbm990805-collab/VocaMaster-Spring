@@ -29,13 +29,21 @@ public class JwtProvider {
 
     // Access 토큰: 1시간, type=access, email 포함
     public String createAccessToken(Long userId, String email) {
+        return createAccessToken(userId, email, accessExpiration);
+    }
+
+    public String createPlannerAccessToken(Long userId, String email) {
+        return createAccessToken(userId, email, Math.min(accessExpiration, 3_600_000L));
+    }
+
+    private String createAccessToken(Long userId, String email, long expiration) {
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())                  // jti
                 .subject(userId.toString())
                 .claim("email", email)
                 .claim("type", "access")
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + accessExpiration))
+                .expiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(key)
                 .compact();
     }

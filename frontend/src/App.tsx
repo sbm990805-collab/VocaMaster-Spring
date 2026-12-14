@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import Login from './pages/Login'
+import PlannerLogin from './pages/PlannerLogin'
 import Home from './pages/Home'
 import Decks from './pages/Decks'
 import DeckDetail from './pages/DeckDetail'
@@ -27,6 +28,7 @@ export default function App() {
   return (
     <BrowserRouter basename="/app">
       <Routes>
+        {import.meta.env.VITE_PLANNER_SSO_ORIGIN && <Route path="/planner" element={<PlannerLogin />} />}
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<RequireAuth><Home /></RequireAuth>} />
         <Route path="/decks" element={<RequireAuth><Decks /></RequireAuth>} />

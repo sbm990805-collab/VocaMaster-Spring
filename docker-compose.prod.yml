@@ -9,7 +9,10 @@ name: vocamaster-prod
 
 services:
   app:
-    build: .                          # Dockerfile(ADR-043) 3단 빌드 — 기본 프로필 prod
+    build:
+      context: .
+      args:
+        VITE_PLANNER_SSO_ORIGIN: ${PLANNER_SSO_ORIGIN:-}
     image: vocamaster:prod
     restart: unless-stopped
     # 127.0.0.1 바인딩 — nginx·HTTPS(⑦) 전까지 앱을 인터넷에 직접 노출하지 않는다.
@@ -18,6 +21,8 @@ services:
       - "127.0.0.1:${APP_PORT:-8080}:8080"   # 로컬 리허설은 .env에서 8083 (8080은 개발 서버가 쓰는 중)
     environment:
       # 시크릿 값은 전부 .env에서 — 이 파일에는 자리표시만. :?는 누락/빈 값이면 compose가 시작 전에 거부
+      PLANNER_SSO_ORIGIN: '${PLANNER_SSO_ORIGIN:-}'
+      VOCA_SSO_SECRET: '${VOCA_SSO_SECRET:-}'
       DB_URL: "jdbc:mysql://mysql:3306/vocamaster?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8"
       DB_USERNAME: vocamaster         # root가 아니라 앱 전용 계정 (ADR-042 정신)
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 .env에 없습니다}

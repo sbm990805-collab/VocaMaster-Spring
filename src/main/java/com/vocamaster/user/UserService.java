@@ -43,7 +43,7 @@ public class UserService {
      */
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest req) {
-        User user = findUser(userId);
+        User user = findWithLock(userId);
 
         // 구글 가입자는 password가 null이다 (AuthService: .password(null).provider("google")).
         // 그냥 두면 encoder.matches(x, null)이 조용히 false가 되어 '비밀번호가 틀렸다'는
@@ -64,6 +64,7 @@ public class UserService {
         }
 
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
+        user.setPlannerSubject(null);
         userRepository.save(user);
 
         // refresh token만 폐기된다. 이미 발급된 다른 기기의 access token은 만료(1시간)까지 살아 있으므로
@@ -84,14 +85,21 @@ public class UserService {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다"));
     }
+
+    private User findWithLock(Long userId) {
+        return userRepository.findWithLockById(userId)
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다"));
+    }
+
     @Transactional
     public void deleteAccount(Long userId) {
-        User user = findUser(userId);
+        User user = findWithLock(userId);
         if (user.isDeleted()) {
             return;  //idempotent — 이미 탈퇴면 그냥 무시
         }
         LocalDateTime now = LocalDateTime.now();
         user.setDeletedAt(now);
+        user.setPlannerSubject(null);
         userRepository.save(user);
         refreshTokenRepository.revokeAllByUserId(userId, now);
     }

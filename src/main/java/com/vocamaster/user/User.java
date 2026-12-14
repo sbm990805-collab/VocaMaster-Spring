@@ -40,6 +40,10 @@ public class User {
     @Column(nullable = false)
     private String provider = "local";
 
+    @JsonIgnore
+    @Column(name = "planner_subject", length = 43, unique = true)
+    private String plannerSubject;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

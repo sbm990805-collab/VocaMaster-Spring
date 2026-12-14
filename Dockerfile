@@ -15,6 +15,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 # vite outDir이 ../src/main/...(레포 루트 기준 상대 경로) — 레포 구조를 재현했으니 /build/src/...에 떨어진다
+ARG VITE_PLANNER_SSO_ORIGIN
 RUN npm run build
 
 ########## 2) jar 포장 ##########

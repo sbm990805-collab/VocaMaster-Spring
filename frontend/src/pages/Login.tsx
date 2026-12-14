@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { setToken } from '../api/client'
+import { resumeAfterLogin } from '../api/planner'
 import spring from '../assets/seasons/spring.webp'
 import LangSwitch from '../components/LangSwitch'
 import { getLang, langTag, t, tServer } from '../i18n'
@@ -28,7 +29,7 @@ export default function Login() {
           if (!r.ok) throw new Error()
           const d = await r.json()
           setToken(d.accessToken)
-          navigate('/', { replace: true })
+          navigate(resumeAfterLogin() ? '/planner' : '/', { replace: true })
         })
         .catch(() => setError(t('구글 로그인 처리에 실패했어요 — 다시 시도해주세요')))
     } else if (oauth === 'local_exists') {
@@ -68,7 +69,7 @@ export default function Login() {
         return
       }
       setToken(data.accessToken)
-      navigate(from, { replace: true })
+      navigate(resumeAfterLogin() ? '/planner' : from, { replace: true })
     } catch {
       // fetch 자체가 실패(네트워크·서버 다운)하면 res.ok 분기에 못 들어와 아무 표시도 없던 구멍 (Codex 감사)
       setError(t('서버에 연결할 수 없어요 — 바탕화면의 VocaMaster 아이콘으로 서버를 켠 뒤 다시 시도하세요'))

@@ -49,6 +49,7 @@ public class SecurityConfig {
                 ).permitAll()
                 // 공개 표면은 '조회'만 익명 — 쓰기(좋아요 등)는 로그인 필수 (ADR-032)
                 .requestMatchers(HttpMethod.GET, "/public/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/auth/planner/exchange").permitAll()
                 .anyRequest().authenticated()
             )
             // 미인증/만료 토큰 = 401 (권한 부족 403과 분리) — 프런트 자동 갱신 인터셉터가 401을 신호로 씀.

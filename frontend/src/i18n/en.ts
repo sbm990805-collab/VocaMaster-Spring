@@ -3,6 +3,16 @@
 import type { Messages } from './ja'
 
 export const en: Messages = {
+  '캘린더 로그인을 확인하고 있어요.': 'Checking your calendar sign-in.',
+  '단어장 계정 연결': 'Connect your vocabulary account',
+  '펜타스크 계정': 'pentask account',
+  '두 계정 모두 본인 것인지 확인해 주세요. 연결하면 다음부터 이 캘린더로 내 단어장을 열 수 있어요.': 'Check that both accounts are yours. Once linked, this calendar can open your vocabulary account.',
+  '처음 한 번만 기존 단어장에 로그인해 주세요. 저장한 단어와 학습 기록은 그대로 유지돼요.': 'Sign in to your existing vocabulary account once. Your words and study history will stay intact.',
+  '연결하고 단어장 열기': 'Connect and open vocabulary',
+  '단어장 로그인으로 이동': 'Sign in to VocaMaster',
+  '다른 계정과 연결되어 있어요. 단어장 설정에서 연결을 확인해 주세요.': 'A different account is linked. Check your VocaMaster settings.',
+  '연결을 확인할 수 없어요. 캘린더 설정에서 다시 열어 주세요.': 'Could not verify the connection. Open it again from calendar settings.',
+  '연결하지 않고 돌아가기': 'Go back without linking',
   // ── 판화, 가림판, 학습 설정과 도장첩
   "오늘의 단어": "Word of the day",
   "다음 그림": "Next print",
