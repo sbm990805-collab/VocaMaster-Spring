@@ -1,4 +1,4 @@
-import { api, getToken, setPlannerToken } from './client'
+import { api, clearToken, getToken, setPlannerToken, tryRefresh } from './client'
 
 const requestKey = 'vm.planner.request'
 const pendingKey = 'vm.planner.pending'
@@ -63,7 +63,7 @@ async function finish(fragment: string): Promise<Stage> {
   const [state, code, extra] = fragment.split('.')
   if (!saved || saved.expires <= Date.now() || state !== saved.state || !nonce.test(state) ||
       !validCode.test(code) || !validCode.test(saved.verifier) || extra !== undefined) return { kind: 'error' }
-  const token = getToken()
+  let token = getToken()
   const exchange = (access: string | null) => fetch('/auth/planner/exchange', {
     method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch',
@@ -71,11 +71,24 @@ async function finish(fragment: string): Promise<Stage> {
     body: JSON.stringify({ code, verifier: saved.verifier }),
   })
   let res = await exchange(token)
-  if (res.status === 401 && token && getToken() === token) res = await exchange(null)
+  if (res.status === 401 && token) {
+    const result = await tryRefresh(token)
+    if (result.kind === 'failed') return { kind: 'error' }
+    if (result.kind === 'expired') {
+      if (token !== getToken()) return { kind: 'error' }
+      clearToken()
+      token = getToken()
+    } else {
+      token = result.token
+    }
+    if (token !== getToken() || saved.expires <= Date.now()) return { kind: 'error' }
+    res = await exchange(token)
+  }
   if (res.status === 409) return { kind: 'conflict' }
 
-  if (!res.ok || token !== getToken()) return { kind: 'error' }
+  if (!res.ok) return { kind: 'error' }
   const data = await res.json()
+  if (token !== getToken()) return { kind: 'error' }
   if (typeof data.accessToken === 'string' && data.accessToken) {
     forgetLink()
     setPlannerToken(data.accessToken)
@@ -92,7 +105,7 @@ async function confirmation(): Promise<Stage> {
   const link = pendingLink()
   if (!link) return { kind: 'error' }
   if (!getToken()) return { kind: 'pending', link }
-  const member = await api<Member>('/users/me')
+  const member = await api<Member>('/users/me', { onLoginRequired: markForLogin })
   return { kind: 'pending', link, member }
 }
 
@@ -106,6 +119,8 @@ export async function connectPlanner(): Promise<Stage> {
 
 export async function confirmLink(link: PendingLink, member: Member) {
   if (link.pending !== pendingLink()?.pending || !getToken()) throw new Error()
-  await api<void>('/auth/planner/link', { method: 'POST', body: JSON.stringify({ pending: link.pending, userId: member.id }) })
+  await api<void>('/auth/planner/link', {
+    method: 'POST', body: JSON.stringify({ pending: link.pending, userId: member.id }), onLoginRequired: markForLogin,
+  })
   forgetLink()
 }

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node scripts/test-answer-match.mjs && node scripts/test-test-sheet.mjs && node scripts/test-keys.mjs && node scripts/test-i18n.mjs && node scripts/test-text.mjs && node scripts/test-proxy.mjs && node scripts/test-submit.mjs && node scripts/test-near-miss.mjs && node scripts/test-contrast.mjs",
+    "test": "node scripts/test-answer-match.mjs && node scripts/test-test-sheet.mjs && node scripts/test-keys.mjs && node scripts/test-i18n.mjs && node scripts/test-text.mjs && node scripts/test-proxy.mjs && node scripts/test-submit.mjs && node scripts/test-near-miss.mjs && node scripts/test-contrast.mjs && node scripts/test-planner.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

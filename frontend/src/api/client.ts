@@ -37,7 +37,8 @@ export class ApiError extends Error {
   }
 }
 
-let refreshInFlight: Promise<boolean> | null = null
+type RefreshResult = { kind: 'refreshed'; token: string } | { kind: 'expired' } | { kind: 'failed' }
+let refreshInFlight: Promise<RefreshResult> | null = null
 
 // 로그아웃과 갱신이 동시에 서버로 가면 어느 쪽이 먼저 처리되든 사고다 (9/5 감사 A1, 9/25 실서버 재현).
 // ① 갱신이 먼저: 새 refresh 토큰이 발급되고, 로그아웃은 이미 폐기된 옛 토큰을 들고 가서 아무것도 못 지운다.
@@ -51,19 +52,21 @@ let authEpoch = 0
 // 갱신은 전역 single-flight — 홈처럼 병렬 요청 3개가 동시에 401을 맞아도 refresh는 딱 1번.
 // 동시에 여러 번 돌리면 rotation이 두 번째 요청을 '옛 토큰 재사용 공격'으로 오인해
 // 전체 로그아웃(P1-1 제재)이 발동할 수 있다 (Codex 검산)
-function tryRefresh(): Promise<boolean> {
-  if (loggingOut) return Promise.resolve(false)
+export function tryRefresh(token: string | null): Promise<RefreshResult> {
+  if (loggingOut || token !== getToken()) return Promise.resolve({ kind: 'failed' })
+  if (sessionStorage.getItem(PLANNER_KEY)) return Promise.resolve({ kind: 'expired' })
   if (!refreshInFlight) {
     const epoch = authEpoch
     refreshInFlight = fetch('/auth/refresh', { method: 'POST' })
-      .then(async (res) => {
-        if (!res.ok) return false
-        const data = await res.json()
-        if (epoch !== authEpoch) return false
+      .then(async (res): Promise<RefreshResult> => {
+        const data = res.ok ? await res.json() : null
+        if (epoch !== authEpoch || token !== getToken()) return { kind: 'failed' }
+        if (res.status === 401) return { kind: 'expired' }
+        if (typeof data?.accessToken !== 'string' || !data.accessToken.trim()) return { kind: 'failed' }
         setToken(data.accessToken)
-        return true
+        return { kind: 'refreshed', token: data.accessToken }
       })
-      .catch(() => false)
+      .catch((): RefreshResult => ({ kind: 'failed' }))
       .finally(() => {
         refreshInFlight = null
       })
@@ -88,7 +91,10 @@ export async function logout(): Promise<void> {
   }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
+type ApiOptions = RequestInit & { onLoginRequired?: () => void }
+
+export async function api<T>(path: string, options: ApiOptions = {}, retried = false): Promise<T> {
+  const { onLoginRequired, ...request } = options
   const headers: Record<string, string> = { ...(options.headers as Record<string, string>) }
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json'
   const viaPlanner = !!sessionStorage.getItem(PLANNER_KEY)
@@ -97,21 +103,16 @@ export async function api<T>(path: string, options: RequestInit = {}, retried = 
   // 서버의 기본 입력 검사 문구(message를 안 적은 @NotBlank·@Email 등)가 고른 언어로 오게 (11/14)
   if (!headers['Accept-Language']) headers['Accept-Language'] = langTag()
 
-  const res = await fetch(path, { ...options, headers })
+  const res = await fetch(path, { ...request, headers })
 
-  if (res.status === 401 && !retried) {
-    if (viaPlanner) {
-      if (token === getToken()) {
-        sessionStorage.removeItem(PLANNER_KEY)
-        window.location.replace('/app/login')
-      }
-      throw new Error(t('로그인이 필요합니다'))
-    }
-    if (await tryRefresh()) return api<T>(path, options, true)
-    // 로그아웃 중이면 화면 이동은 로그아웃 쪽이 한다 — 여기서 페이지를 새로 열면 나가는 중인 로그아웃 요청이 끊긴다
-    if (!loggingOut) {
+  if (res.status === 401 && (!retried || onLoginRequired)) {
+    const result: RefreshResult = retried ? { kind: 'expired' } : await tryRefresh(token)
+    if (result.kind === 'refreshed' && result.token === getToken()) return api<T>(path, options, true)
+    if (result.kind === 'expired' && !loggingOut && token === getToken()) {
       clearToken()
-      window.location.href = '/app/login'
+      onLoginRequired?.()
+      if (viaPlanner) window.location.replace('/app/login')
+      else window.location.href = '/app/login'
     }
     throw new Error(t('로그인이 필요합니다'))
   }
